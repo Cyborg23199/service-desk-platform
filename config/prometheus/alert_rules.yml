@@ -12,7 +12,7 @@ groups:
           description: "Prometheus failed to scrape servicedesk_api (127.0.0.1:8000) for more than 1 minute."
 
       - alert: ServiceDeskPostgreSQLDown
-        expr: max(servicedesk_db_up) == 0
+        expr: min(servicedesk_db_up) == 0
         for: 1m
         labels:
           severity: critical

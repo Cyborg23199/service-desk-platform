@@ -29,3 +29,6 @@ config/nginx/*.pem
 .DS_Store
 .vscode/
 .idea/
+
+docker/nginx/certs/
+backups/
