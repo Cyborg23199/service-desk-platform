@@ -23,3 +23,19 @@ CREATE TABLE IF NOT EXISTS comments (
     comment TEXT NOT NULL,
     created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
+
+INSERT INTO users (id, name, email) VALUES
+    (1, 'Alice Brown', 'alice.brown@servicedesk.local'),
+    (2, 'John Evans', 'john.evans@servicedesk.local'),
+    (3, 'Mark Smith', 'mark.smith@servicedesk.local')
+ON CONFLICT (email) DO NOTHING;
+
+SELECT setval('users_id_seq', COALESCE((SELECT MAX(id) FROM users), 1), (SELECT COUNT(*) > 0 FROM users));
+
+INSERT INTO incidents (title, description, priority, status)
+SELECT * FROM (VALUES
+    ('VPN connection timeout for remote employees', 'Users report intermittent TLS handshake timeouts on EU gateway.', 'HIGH', 'OPEN'),
+    ('Slow query response on reporting dashboard', 'PostgreSQL CPU spikes during morning analytics aggregation.', 'MEDIUM', 'IN_PROGRESS'),
+    ('Printer offline on 3rd floor', 'Network printer fails to acquire DHCP lease after power outage.', 'LOW', 'RESOLVED')
+) AS v(title, description, priority, status)
+WHERE NOT EXISTS (SELECT 1 FROM incidents);
