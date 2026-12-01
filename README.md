@@ -1,47 +1,135 @@
 # Service Desk Platform
 
-A distributed Service Desk management system designed, deployed, and operated as part of the Service Engineering curriculum.
+A distributed Service Desk management system designed, deployed, containerized, and operated as part of the Service Engineering curriculum.
 
 ## 📌 Project Overview
-The Service Desk Platform allows users to view, create, update, and manage system incidents. It is built using a multi-tier distributed architecture ensuring high availability, security, and end-to-end observability.
+The Service Desk Platform allows users to view, create, update, and manage system incidents. Initially built as a multi-tier `systemd` deployment and subsequently migrated to a declarative **8-container Docker Compose architecture**, it ensures high availability, network isolation, automated backups, and end-to-end observability.
 
 ---
 
-## 🏗 System Architecture (Full Production & Observability Stack)
+## 🏗 System Architecture (Full Production & Observability Stack — Docker Compose)
 
 ```mermaid
 flowchart TD
-    Client["Clients & Load Generator\n(Browser / REST API / ab)"] -->|HTTPS :443| Nginx["Nginx Reverse Proxy\n(TLS Termination + /metrics ACL)"]
-    Nginx -->|HTTP 127.0.0.1:8000| Gunicorn["Gunicorn WSGI Server\n(3 Workers)"]
-    Gunicorn --> Flask["Flask Application\n(Web UI + REST API + /health + /metrics)"]
-    Flask -->|PostgreSQL Protocol :5432| DB[("PostgreSQL 18\n(servicedesk DB)")]
+    Client["Clients & Load Generator<br/>(Browser / REST API / ab)"] -->|"HTTPS :443"| Nginx["servicedesk-nginx<br/>(TLS Termination + /metrics ACL)"]
+    Nginx -->|"HTTP :8000 (Docker Network)"| Gunicorn["servicedesk-api<br/>(Gunicorn 3 Workers + Flask)"]
+    Gunicorn -->|"TCP :5432"| DB[("servicedesk-db<br/>(PostgreSQL 16-alpine)")]
 
-    NodeExp["Node Exporter\n(127.0.0.1:9100)"]
-    Prom["Prometheus Server\n(127.0.0.1:9090)"]
-    AlertMgr["Alertmanager\n(127.0.0.1:9093)"]
-    Grafana["Grafana Dashboards\n(127.0.0.1:3000 via SSH Tunnel)"]
-    Slack["Slack Webhook\n(#servicedesk-alerts)"]
-    Backup["Systemd Backup Timer\n(Daily 02:00 pg_dump + SHA-256)"]
+    NodeExp["servicedesk-node-exporter<br/>(:9100)"]
+    Prom["servicedesk-prometheus<br/>(:9090)"]
+    AlertMgr["servicedesk-alertmanager<br/>(:9093)"]
+    Grafana["servicedesk-grafana<br/>(:3000 via SSH Tunnel)"]
+    Slack["Slack Webhook<br/>(#servicedesk-alerts)"]
+    Backup["servicedesk-backup<br/>(Daily pg_dump -Fc + SHA-256)"]
 
-    Prom -->|Scrape /metrics 15s| NodeExp
-    Prom -->|Scrape /metrics 15s| Flask
-    Grafana -->|PromQL| Prom
-    Prom -->|Evaluate Rules| AlertMgr
-    AlertMgr -->|FIRING / RESOLVED| Slack
-    Backup -.->|Logical Dump| DB
+    Prom -->|"Scrape /metrics 15s"| NodeExp
+    Prom -->|"Scrape /metrics 15s"| Gunicorn
+    Grafana -->|"PromQL"| Prom
+    Prom -->|"Evaluate Rules"| AlertMgr
+    AlertMgr -->|"FIRING / RESOLVED"| Slack
+    Backup -.->|"Logical Dump -> ./backups"| DB
 ```
 
 ---
 
 ## 🛠 Tech Stack
 
+- **Containerization & Orchestration:** Docker Engine & Docker Compose (`docker-compose.yml`)
 - **Operating System:** Linux (Ubuntu)
-- **Web Server & Reverse Proxy:** Nginx
-- **Application Framework:** Python (Flask + Gunicorn)
-- **Database:** PostgreSQL
-- **Service Management:** `systemd` (Services & Backup Timers)
-- **Observability & Alerting Stack (Part 2):** Prometheus, Grafana, Node Exporter, Alertmanager, Slack Webhooks
-- **Testing & Backup Tooling:** ApacheBench (`ab`), `pg_dump` / `pg_restore`
+- **Web Server & Reverse Proxy:** Nginx (`nginx:1.27-alpine`)
+- **Application Framework:** Python 3 (Flask + Gunicorn WSGI, 3 workers)
+- **Database:** PostgreSQL (`postgres:16-alpine`)
+- **Observability & Alerting Stack:** Prometheus (`v2.54.1`), Grafana (`11.2.0`), Node Exporter (`v1.8.2`), Alertmanager (`v0.27.0`), Slack Webhooks
+- **Testing & Backup Tooling:** ApacheBench (`ab`), `pg_dump` / `pg_restore` with SHA-256 checksums
+
+---
+
+## 🚀 Quick Start (Docker Compose)
+
+### 1. Prerequisites
+- Docker Engine & Docker Compose plugin (`docker compose version`)
+- OpenSSL (for generating self-signed TLS certificates)
+- `apache2-utils` (optional, required only for running `scripts/load_test.sh`)
+
+### 2. Environment & TLS Setup
+1. Copy the environment template and configure credentials:
+   ```bash
+   cp config/servicedesk.env.example .env
+   ```
+2. Generate a self-signed TLS certificate for Nginx (if not already present in `config/nginx/certs/`):
+   ```bash
+   mkdir -p config/nginx/certs
+   openssl req -x509 -nodes -days 365 -newkey rsa:2048 \
+     -keyout config/nginx/certs/servicedesk.key \
+     -out config/nginx/certs/servicedesk.crt \
+     -subj "/CN=servicedesk.local"
+   ```
+
+### 3. Build & Start All 8 Containers
+```bash
+docker compose up -d --build
+docker compose ps
+```
+
+### 4. Accessing Services
+- **Web UI & REST API:** `https://127.0.0.1/` (Swagger UI at `https://127.0.0.1/apidocs`, Health probe at `https://127.0.0.1/health`)
+- **Internal Monitoring Dashboards (via SSH port forwarding):**
+  ```bash
+  # Inspect container IPs on the internal Docker network:
+  docker inspect -f '{{.Name}} - {{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' \
+    servicedesk-grafana servicedesk-prometheus servicedesk-alertmanager
+
+  # Forward local ports to container IPs over SSH:
+  ssh -L 3000:<GRAFANA_IP>:3000 -L 9090:<PROMETHEUS_IP>:9090 -L 9093:<ALERTMANAGER_IP>:9093 <user>@<VM_IP>
+  ```
+  - Grafana: `http://127.0.0.1:3000`
+  - Prometheus: `http://127.0.0.1:9090`
+  - Alertmanager: `http://127.0.0.1:9093`
+
+### 5. Verification, Load Testing & Disaster Recovery
+- **End-to-End Automated Functional & DB Tests:**
+  ```bash
+  ./scripts/run_tests.sh
+  ```
+- **Progressive Concurrency Load Test (`c = 5, 20, 50, 100`):**
+  ```bash
+  ./scripts/load_test.sh
+  ```
+- **Database Restoration from Backup:**
+  ```bash
+  ./scripts/restore_db.sh ./backups/servicedesk_<TIMESTAMP>.dump
+  ```
+
+---
+
+## 📂 Repository Structure
+
+```text
+service-desk-platform/
+├── config/
+│   ├── alertmanager/alertmanager.yml         # Alertmanager routing & Slack receiver template
+│   ├── database/schema.sql                   # PostgreSQL schema & idempotent seed data
+│   ├── grafana/                              # Datasource & dashboard provisioning + JSON dashboard
+│   ├── nginx/                                # Reverse proxy config (servicedesk.conf) & local TLS certs/
+│   ├── prometheus/                           # Scrape config (prometheus.yml) & alert rules (alert_rules.yml)
+│   └── servicedesk.env.example               # Environment variables template
+├── docker/
+│   ├── alertmanager/entrypoint.sh            # Runtime secret substitution for Alertmanager config
+│   └── api/Dockerfile                        # Multi-worker Gunicorn/Flask container image
+├── docs/
+│   ├── evidence/                             # Archived load test, backup/restore & reboot verification logs
+│   ├── images/                               # Verification screenshots across all phases
+│   ├── operations-report.md                  # Part 2: Observability, alerting, load & DR report
+│   ├── runbook-systemd.md                    # Legacy runbook for the infrastructure deployed with systemd
+│   ├── runbook.md                            # Operator SOPs & incident response playbooks
+│   └── technical-report.md                   # Part 1: Architecture, security hardening & deployment report
+├── scripts/
+│   ├── load_test.sh                          # ApacheBench 4-tier progressive load test suite
+│   ├── restore_db.sh                         # Containerized SHA-256 verified pg_restore script
+│   └── run_tests.sh                          # Automated E2E API & PostgreSQL verification suite
+├── src/                                      # Flask application source (API Blueprint, Web UI, /health, /metrics)
+└── docker-compose.yml                        # Full 8-service stack definition
+```
 
 ---
 
@@ -117,11 +205,22 @@ flowchart TD
 - [x] **Phase 15: Infrastructure Reboot & Service Auto-Start**
   - Verified automatic startup and full operational readiness of all 8 systemd units (`postgresql`, `servicedesk-api`, `nginx`, `prometheus`, `node_exporter`, `alertmanager`, `grafana-server`, `servicedesk-backup.timer`) following `sudo reboot`.
 - [x] **Phase 16: Operations Runbook**
-  - Published the complete operator guide and incident response playbooks in [Operational Runbook](docs/runbook.md).
+  - Published the initial operator guide and incident response playbooks for the `systemd` deployment in [Legacy Systemd Runbook](docs/runbook-systemd.md) (subsequently superseded by the containerized [Operational Runbook](docs/runbook.md)).
+
+### Part 3: Containerization & Docker Compose Migration
+- [x] **Multi-Container Stack Orchestration (`docker-compose.yml`):**
+  - Migrated all 8 services (`nginx`, `api`, `db`, `prometheus`, `node-exporter`, `alertmanager`, `grafana`, `db-backup`) into a declarative Docker Compose architecture with internal bridge networking, healthcheck-driven startup ordering (`depends_on: condition: service_healthy`), `restart: unless-stopped` policies, and persistent named volumes (`postgres_data`, `prometheus_data`, `grafana_data, alertmanager_data`).
+- [x] **Repository Consolidation & Script Adaptation:**
+  - Consolidated service configurations under `config/`, container build/entrypoint definitions under `docker/` (`docker/api/Dockerfile`, `docker/alertmanager/entrypoint.sh`), and adapted `scripts/run_tests.sh` and `scripts/restore_db.sh` for Docker container orchestration with portable SHA-256 checksum verification.
 
 ---
 
-## 📖 Technical Report & Documentation
+## 📖 Documentation & Operational Guides
 
-- **Part 1 — Design & Deployment:** Detailed execution evidence, architectural decisions, and step-by-step logs are documented in the [Technical Report](docs/technical-report.md).
-- **Part 2 — Operations & Observability:** Monitoring strategy, metrics, dashboards, alerting, load testing, and disaster recovery procedures are documented in the [Operations Report](docs/operations-report.md).
+### Current Architecture (Docker Compose)
+- **Operational Runbook (Docker Compose):** Daily container health checklists, safe reload commands, backup/restore procedures, and incident response playbooks in [Operational Runbook](docs/runbook.md).
+
+### Historical Reports (Parts 1 & 2 — Bare-Metal `systemd` Baseline)
+- **Part 1 — Design & Deployment:** Initial VM hardening, database schema, REST API, Nginx TLS, and verification logs in [Technical Report](docs/technical-report.md).
+- **Part 2 — Operations & Observability:** Monitoring SLIs, Prometheus/Grafana dashboards, alerting rules, load testing, and DR verification in [Operations Report](docs/operations-report.md).
+- **Legacy Systemd Runbook:** Archived operator procedures for the pre-containerization `systemd` stack in [Legacy Systemd Runbook](docs/runbook-systemd.md).

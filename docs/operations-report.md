@@ -1,5 +1,7 @@
 # Service Desk Platform - Part 2: Operations & Observability Report
 
+> **Architecture Note:** This report documents the original bare-metal `systemd` deployment and verification evidence from Parts 1 & 2. The platform has since been migrated to a containerized **Docker Compose** architecture (`docker-compose.yml`). For current setup and operational procedures, see [README.md](../README.md) and the [Operational Runbook (Docker Compose)](runbook.md).
+
 ## 1. Operational Context & Problem Statement
 Following the production deployment of the **Service Desk Platform** in Part 1 (`Nginx + Gunicorn/Flask + PostgreSQL` on `servicedesk-vm`), ensuring functional availability alone is insufficient for reliable service operation. As the service operator, it is necessary to continuously observe system health, detect performance degradation before users are impacted, receive automated alerts during failures, evaluate capacity limits under load, and guarantee data continuity through automated backups and tested recovery procedures.
 

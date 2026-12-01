@@ -1,18 +1,19 @@
- 18:02:59 up 4 min,  1 user,  load average: 0,17, 0,47, 0,25
-active
-active
-active
-active
-active
-active
-active
-active
-NEXT                        LEFT LAST                        PASSED UNIT                     ACTIVATES
-Tue 2026-11-24 02:00:20 CET   7h Mon 2026-11-23 02:00:34 CET      - servicedesk-backup.timer servicedesk-backup.service
+ 15:39:37 up 3 min,  3 users,  load average: 0.27, 0.38, 0.17
+NAME                        IMAGE                       COMMAND                  SERVICE         CREATED          STATUS                   PORTS
+servicedesk-alertmanager    prom/alertmanager:v0.27.0   "/bin/sh /etc/alertm…"   alertmanager    43 hours ago     Up 3 minutes             9093/tcp
+servicedesk-api             service-desk-platform-api   "gunicorn --workers …"   api             43 hours ago     Up 3 minutes (healthy)   8000/tcp
+servicedesk-backup          postgres:16-alpine          "/bin/sh -c 'while t…"   db-backup       49 minutes ago   Up 3 minutes             5432/tcp
+servicedesk-db              postgres:16-alpine          "docker-entrypoint.s…"   db              43 hours ago     Up 3 minutes (healthy)   5432/tcp
+servicedesk-grafana         grafana/grafana:11.2.0      "/run.sh"                grafana         43 hours ago     Up 3 minutes             3000/tcp
+servicedesk-nginx           nginx:1.27-alpine           "/docker-entrypoint.…"   nginx           2 hours ago      Up 3 minutes             0.0.0.0:80->80/tcp, [::]:80->80/tcp, 0.0.0.0:443->443/tcp, [::]:443->443/tcp
+servicedesk-node-exporter   prom/node-exporter:v1.8.2   "/bin/node_exporter …"   node-exporter   43 hours ago     Up 3 minutes             9100/tcp
+servicedesk-prometheus      prom/prometheus:v2.54.1     "/bin/prometheus --c…"   prometheus      2 hours ago      Up 3 minutes             9090/tcp
+{"database":{"latency_ms":2.253,"status":"up"},"service":"servicedesk-api","status":"healthy"}
 
-1 timers listed.
-Pass --all to see loaded but inactive timers, too.
-{"database":{"latency_ms":2164.388,"status":"up"},"service":"servicedesk-api","status":"healthy"}
-"health":"up"
-"health":"up"
-"health":"up"
+Prometheus Server is Healthy.
+
+{
+  "database": "ok",
+  "version": "11.2.0",
+  "commit": "2a88694fd3ced0335bf3726cc5d0adc2d1858855"
+}
