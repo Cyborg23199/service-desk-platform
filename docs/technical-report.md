@@ -1,5 +1,7 @@
 # Service Desk Platform - Technical Report
 
+> **Architecture Note:** This report documents the original bare-metal `systemd` deployment and verification evidence from Parts 1 & 2. The platform has since been migrated to a containerized **Docker Compose** architecture (`docker-compose.yml`). For current setup and operational procedures, see [README.md](../README.md) and the [Operational Runbook (Docker Compose)](runbook.md).
+
 ## 1. System Architecture & Infrastructure Overview
 - **Operating System:** Linux (Ubuntu)
 - **Hostname:** `servicedesk-vm`

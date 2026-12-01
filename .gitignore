@@ -21,11 +21,12 @@ instance/
 instance/config.py
 
 # TLS Certificates & Private Keys
-config/nginx/*.key
-config/nginx/*.crt
-config/nginx/*.pem
+config/nginx/certs
 
 # Operating System & IDE files
 .DS_Store
 .vscode/
 .idea/
+
+#Database backups
+backups/
